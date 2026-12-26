@@ -36,7 +36,8 @@ request cost it. When the server is well under 100% busy the load generator set 
 req/s are its and the cpu per request is the column to read. On Linux the server is pinned to a
 cpu whose hyperthread sibling stays idle and the load generators to the other cpus.
 
-The scenarios are in `scenarios.js`: a hello world, a route that reads and writes headers, the JSON
-POST of `http_load_test` read through `onData`, a microcached route answered natively, and a ws
-echo at 20 bytes and at 4 KB. The server counts what it answered, except on the cached route, which
-runs no JS: there `http_load_test` counts, every 4 seconds, and those rounds last longer.
+The scenarios are in `scenarios.js`: a hello world, a route that reads and writes headers, one that
+copies every header into an object with `forEach`, the JSON POST of `http_load_test` read through
+`onData`, a microcached route answered natively, and a ws echo at 20 bytes and at 4 KB. The server
+counts what it answered, except on the cached route, which runs no JS: there `http_load_test`
+counts, every 4 seconds, and those rounds last longer.

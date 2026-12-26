@@ -49,11 +49,15 @@ struct HttpRequestWrapper {
         if (req) {
             Local<Function> cb = Local<Function>::Cast(args[0]);
 
+            Local<Context> context = isolate->GetCurrentContext();
+            Local<Object> global = context->Global();
+
             for (auto p : *req) {
-                Local<Value> argv[] = {String::NewFromUtf8(isolate, p.first.data(), NewStringType::kNormal, p.first.length()).ToLocalChecked(),
+                /* Names are ASCII and the same in every request, internalized they are ready to be used as property keys */
+                Local<Value> argv[] = {String::NewFromOneByte(isolate, (const uint8_t *) p.first.data(), NewStringType::kInternalized, p.first.length()).ToLocalChecked(),
                                        String::NewFromUtf8(isolate, p.second.data(), NewStringType::kNormal, p.second.length()).ToLocalChecked()};
                 /* This one is also called from JS so no need for CallJS */
-                cb->Call(isolate->GetCurrentContext(), isolate->GetCurrentContext()->Global(), 2, argv).IsEmpty();
+                cb->Call(context, global, 2, argv).IsEmpty();
             }
         }
     }

@@ -108,8 +108,48 @@ struct PerSocketData {
     NoexceptPersistent<Object> socketPf;
 };
 
+/* The header names most clients send: their strings are made once, not again for every request */
+struct CommonHeaders {
+    /* Sorted by length, a name is compared only with the ones as long as it is */
+    static constexpr std::string_view names[] = {
+        "dnt", "host", "accept", "cookie", "origin", "pragma", "referer", "upgrade", "priority", "sec-ch-ua",
+        "connection", "user-agent", "content-type", "authorization", "cache-control", "if-none-match",
+        "content-length", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user",
+        "accept-encoding", "accept-language", "x-forwarded-for", "sec-ch-ua-mobile", "x-forwarded-host",
+        "if-modified-since", "transfer-encoding", "x-forwarded-proto", "sec-ch-ua-platform", "upgrade-insecure-requests"
+    };
+    static constexpr size_t maxLength = names[std::size(names) - 1].length();
+
+    Eternal<String> strings[std::size(names)];
+    /* Where the names of each length start, the next one is where they end */
+    size_t start[maxLength + 2] = {};
+
+    void init(Isolate *isolate) {
+        for (size_t i = 0; i < std::size(names); i++) {
+            /* Internalized they are ready to be used as property keys */
+            strings[i].Set(isolate, String::NewFromOneByte(isolate, (const uint8_t *) names[i].data(), NewStringType::kInternalized, names[i].length()).ToLocalChecked());
+            for (size_t length = names[i].length() + 1; length < std::size(start); length++) {
+                start[length] = i + 1;
+            }
+        }
+    }
+
+    Local<String> getString(Isolate *isolate, std::string_view name) {
+        if (name.length() <= maxLength) {
+            for (size_t i = start[name.length()]; i < start[name.length() + 1]; i++) {
+                if (names[i] == name) {
+                    return strings[i].Get(isolate);
+                }
+            }
+        }
+        /* The client chooses these, internalizing random names costs more than it saves */
+        return String::NewFromOneByte(isolate, (const uint8_t *) name.data(), NewStringType::kNormal, name.length()).ToLocalChecked();
+    }
+};
+
 struct PerContextData {
     Isolate *isolate;
+    CommonHeaders commonHeaders;
     NoexceptPersistent<Object> reqTemplate[2]; // 0 = non-SSL/SSL, 1 = Http3
     NoexceptPersistent<Object> resTemplate[4]; // 0 = non-SSL, 1 = SSL, 2 = Http3
     NoexceptPersistent<Object> wsTemplate[2];

@@ -49,12 +49,12 @@ struct HttpRequestWrapper {
         if (req) {
             Local<Function> cb = Local<Function>::Cast(args[0]);
 
+            PerContextData *perContextData = (PerContextData *) Local<External>::Cast(args.Data())->Value();
             Local<Context> context = isolate->GetCurrentContext();
             Local<Object> global = context->Global();
 
             for (auto p : *req) {
-                /* Names are ASCII and the same in every request, internalized they are ready to be used as property keys */
-                Local<Value> argv[] = {String::NewFromOneByte(isolate, (const uint8_t *) p.first.data(), NewStringType::kInternalized, p.first.length()).ToLocalChecked(),
+                Local<Value> argv[] = {perContextData->commonHeaders.getString(isolate, p.first),
                                        String::NewFromUtf8(isolate, p.second.data(), NewStringType::kNormal, p.second.length()).ToLocalChecked()};
                 /* This one is also called from JS so no need for CallJS */
                 cb->Call(context, global, 2, argv).IsEmpty();
@@ -183,7 +183,7 @@ struct HttpRequestWrapper {
 
     /* Returns a clonable object wrapping an HttpRequest */
     template <int QUIC>
-    static Local<Object> init(Isolate *isolate) {
+    static Local<Object> init(Isolate *isolate, PerContextData *perContextData) {
         /* We do clone every request object, we could share them, they are illegal to use outside the function anyways */
         Local<FunctionTemplate> reqTemplateLocal = FunctionTemplate::New(isolate);
         reqTemplateLocal->SetClassName(String::NewFromUtf8(isolate, QUIC ? "uWS.Http3Request" : "uWS.HttpRequest", NewStringType::kNormal).ToLocalChecked());
@@ -198,7 +198,7 @@ struct HttpRequestWrapper {
             reqTemplateLocal->PrototypeTemplate()->Set(String::NewFromUtf8(isolate, "getMethod", NewStringType::kNormal).ToLocalChecked(), FunctionTemplate::New(isolate, req_getMethod<QUIC>));
             reqTemplateLocal->PrototypeTemplate()->Set(String::NewFromUtf8(isolate, "getCaseSensitiveMethod", NewStringType::kNormal).ToLocalChecked(), FunctionTemplate::New(isolate, req_getCaseSensitiveMethod<QUIC>));
             reqTemplateLocal->PrototypeTemplate()->Set(String::NewFromUtf8(isolate, "getQuery", NewStringType::kNormal).ToLocalChecked(), FunctionTemplate::New(isolate, req_getQuery<QUIC>));
-            reqTemplateLocal->PrototypeTemplate()->Set(String::NewFromUtf8(isolate, "forEach", NewStringType::kNormal).ToLocalChecked(), FunctionTemplate::New(isolate, req_forEach<QUIC>));
+            reqTemplateLocal->PrototypeTemplate()->Set(String::NewFromUtf8(isolate, "forEach", NewStringType::kNormal).ToLocalChecked(), FunctionTemplate::New(isolate, req_forEach<QUIC>, External::New(isolate, perContextData)));
             reqTemplateLocal->PrototypeTemplate()->Set(String::NewFromUtf8(isolate, "setYield", NewStringType::kNormal).ToLocalChecked(), FunctionTemplate::New(isolate, req_setYield<QUIC>));
         }
 

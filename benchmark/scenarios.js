@@ -46,6 +46,20 @@ const scenarios = [
     },
   },
   {
+    name: 'http/headers-foreach',
+    tool: 'http_load_test',
+    route: (app, stats) => {
+      app.get('/', (res, req) => {
+        stats.requests++;
+        const headers = {};
+        req.forEach((name, value) => {
+          headers[name] = value;
+        });
+        res.end(`${headers.host} ${headers['user-agent']} ${headers.accept}`);
+      });
+    },
+  },
+  {
     name: 'http/json-post',
     tool: 'http_load_test',
     method: 'POST',

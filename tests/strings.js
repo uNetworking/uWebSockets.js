@@ -62,6 +62,15 @@ app.get('/read', (res, req) => {
     res.end(req.getHeader('x-ascii'));
 });
 
+/* every name and value the other way, values as utf-8 */
+app.get('/all', (res, req) => {
+    const all = {};
+    req.forEach((name, value) => {
+        (all[name] ??= []).push(value);
+    });
+    res.end(JSON.stringify(all));
+});
+
 app.listen(port, async (token) => {
     if (!token) {
         console.error('Test failed: could not listen on ' + port);
@@ -83,6 +92,34 @@ app.listen(port, async (token) => {
 
     const { body } = await get('/read', { 'x-ascii': 'plain' });
     check('getHeader key', body.toString(), 'plain');
+
+    /* http.get wants Latin-1, so the utf-8 bytes go as one char each */
+    const sent = { 'X-Repeated': ['1', '2'], 'X-Empty': '', 'X-Utf8': Buffer.from('a中\u{1f600}z').toString('latin1') };
+    const all = JSON.parse((await get('/all', sent)).body);
+    check('forEach, repeated', JSON.stringify(all['x-repeated']), '["1","2"]');
+    check('forEach, empty', JSON.stringify(all['x-empty']), '[""]');
+    check('forEach, utf-8 value', all['x-utf8']?.[0], 'a中\u{1f600}z');
+
+    /* the common names are not made from the request, the ones that look like them are */
+    const names = ['accept', 'accept-encoding', 'accept-language', 'authorization', 'cache-control', 'content-type', 'cookie', 'dnt',
+        'if-modified-since', 'if-none-match', 'origin', 'pragma', 'priority', 'referer', 'sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform',
+        'sec-fetch-dest', 'sec-fetch-mode', 'sec-fetch-site', 'sec-fetch-user', 'upgrade-insecure-requests', 'user-agent',
+        'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto'];
+    const wanted = {};
+    for (const name of names) {
+        for (const sent of [name, 'z' + name.slice(1), name.slice(0, -1) + 'z', name + 'z', name.slice(0, 2)]) {
+            wanted[sent] = [sent];
+        }
+    }
+    /* uWS takes 100 headers at most */
+    const entries = Object.entries(wanted);
+    for (let i = 0; i < entries.length; i += 50) {
+        const sent = Object.fromEntries(entries.slice(i, i + 50));
+        const got = JSON.parse((await get('/all', sent)).body);
+        const different = Object.keys(sent).filter((name) => JSON.stringify(got[name]) !== JSON.stringify(sent[name]));
+        check(`forEach, names ${i} to ${i + Object.keys(sent).length}`, different.join(), '');
+        check(`forEach, only the names sent from ${i}`, Object.keys(got).filter((name) => !sent[name]).sort().join(), 'connection,host');
+    }
 
     /* the topic fills the 128 KB pool, then the empty message gets 0 bytes of a full pool: free() crashed on it */
     app.publish('x'.repeat(128 * 1024), '');

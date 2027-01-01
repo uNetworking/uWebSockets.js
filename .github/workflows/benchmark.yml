@@ -32,10 +32,11 @@ jobs:
         with:
           node-version: 26
       # build.c does not fail on a compiler error, so the check is loading what it produced
+      # a base from before make pgo does not have that target
       - name: Build both arms
         run: |
           for arm in base head; do
-            (cd $arm && make > ../$arm-build.log 2>&1) &
+            (cd $arm && make $(grep -o "^pgo" Makefile) > ../$arm-build.log 2>&1) &
           done
           wait
           # a base from before the rename to index.js still has dist/uws.js

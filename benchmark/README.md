@@ -40,3 +40,7 @@ The scenarios are in `scenarios.js`: a hello world, a route that reads and write
 POST of `http_load_test` read through `onData`, a microcached route answered natively, and a ws
 echo at 20 bytes and at 4 KB. The server counts what it answered, except on the cached route, which
 runs no JS: there `http_load_test` counts, every 4 seconds, and those rounds last longer.
+
+The Linux release is built with `make pgo`: `train.js` sends every scenario, in clear and over TLS, to an
+instrumented build, and the real build is optimized with that profile. A new scenario goes in the profile
+too, without other changes.

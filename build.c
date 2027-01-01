@@ -27,8 +27,16 @@
 #define LINUX_LINK_EXTRAS "-fsanitize=address"
 #define MACOS_LINK_EXTRAS " -fsanitize=address"
 #else
-#define OPT_FLAGS " -flto -O3"
-#define LINK_FLAGS " -flto -O3"
+/* See "make pgo": the first build writes a profile when it runs, the second one is optimized with it */
+#if defined(PGO_GENERATE)
+#define PGO_FLAGS " -fprofile-generate=profile"
+#elif defined(PGO_USE)
+#define PGO_FLAGS " -fprofile-use=profile/pgo.profdata -Wno-profile-instr-out-of-date -Wno-profile-instr-unprofiled"
+#else
+#define PGO_FLAGS ""
+#endif
+#define OPT_FLAGS " -flto -O3" PGO_FLAGS
+#define LINK_FLAGS " -flto -O3" PGO_FLAGS
 #define LINUX_LINK_EXTRAS "-static-libstdc++ -static-libgcc -s"
 #define MACOS_LINK_EXTRAS ""
 #endif
